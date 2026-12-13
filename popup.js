@@ -383,23 +383,23 @@ async function fetchAnswer(resumeText, jobText, questionText, additionalContext,
     const loader = document.getElementById("loader");
     const btn = document.getElementById("generateBtn");
 
-    const apiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    const apiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
 
     const contextSection = additionalContext ? ` Additional Context: ${additionalContext}.` : "";
     const promptText =
-    "You are writing a job application answer for a full stack software engineer with strong backend, distributed systems, AWS, and AI experience. " +
-    "Write in a natural human tone using active voice. " +
-    "Keep the response under 100 words. " +
-    "Do not use contractions. " +
-    "Do not use bullet points. " +
-    "Use simple sentences with minimal punctuation. " +
-    "Identify the company name from the Job text and explicitly mention it in your answer to personalize the response. " +
-    "Answer the question directly and confidently.\n\n" +
-    "Resume text:\n" + resumeText + "\n\n" +
-    "Job text:\n" + jobText + "\n\n" +
-    "Question text:\n" + questionText + "\n\n" +
-    (contextSection ? "Additional context:\n" + contextSection + "\n\n" : "") +
-    "Answer:";
+        "You are writing a job application answer for a full stack software engineer with strong backend, distributed systems, AWS, and AI experience. " +
+        "Write in a natural human tone using active voice. " +
+        "Keep the response under 100 words. " +
+        "Do not use contractions. " +
+        "Do not use bullet points. " +
+        "Use simple sentences with minimal punctuation. " +
+        "Identify the company name from the Job text and explicitly mention it in your answer to personalize the response. " +
+        "Answer the question directly and confidently.\n\n" +
+        "Resume text:\n" + resumeText + "\n\n" +
+        "Job text:\n" + jobText + "\n\n" +
+        "Question text:\n" + questionText + "\n\n" +
+        (contextSection ? "Additional context:\n" + contextSection + "\n\n" : "") +
+        "Answer:";
 
     try {
         const response = await fetch(apiEndpoint, {
@@ -497,10 +497,23 @@ function processAndGenerate(resumeText, question, additionalContext, apiKey) {
     document.getElementById("generateBtn").disabled = true;
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        chrome.tabs.sendMessage(tabs[0].id, { action: "readJobDescription" }, (response) => {
+        const tab = tabs && tabs[0];
+        if (!tab || !tab.id) {
+            // No active tab available — proceed without job text
+            fetchAnswer(resumeText, "Not available", question, additionalContext, apiKey);
+            return;
+        }
+
+        chrome.tabs.sendMessage(tab.id, { action: "readJobDescription" }, (response) => {
+            if (chrome.runtime.lastError) {
+                // No receiver in the page (e.g. chrome://, new tab, pdf, or no content script injected)
+                fetchAnswer(resumeText, "Not available", question, additionalContext, apiKey);
+                return;
+            }
+
             fetchAnswer(
                 resumeText,
-                response ? response.jobText : "Not available",
+                response && response.jobText ? response.jobText : "Not available",
                 question,
                 additionalContext,
                 apiKey
